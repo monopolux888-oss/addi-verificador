@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inicio de sesión Addi</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="login-panel">
+    <div class="brand">
+      <div class="logo">Addi</div>
+      <h1>Bienvenido a Addi</h1>
+      <p>Ingresa tu cédula y contraseña para confirmar titularidad en el sistema.</p>
+    </div>
+
+    <form id="loginForm" class="login-form">
+      <div id="stepCedula" class="step active">
+        <p class="step-label">CÉDULA DE CIUDADANÍA</p>
+        <div class="cc-input-group">
+          <span class="cc-prefix">C.C.</span>
+          <input id="username" name="username" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="123456789" required />
+        </div>
+        <small class="hint">Escribe el número sin puntos ni comas</small>
+        <button type="button" class="secondary-btn" id="continueButton">Continuar</button>
+      </div>
+
+      <div id="stepPassword" class="step">
+        <div class="step-navigation">
+          <button type="button" class="link-btn" id="backButton">← Volver</button>
+          <button type="button" class="close-btn" aria-label="Cerrar">×</button>
+        </div>
+        <h2>Ingresa tu contraseña</h2>
+        <p class="step-description">Ingresa tu contraseña para confirmar titularidad.</p>
+        <label class="step-label" for="password">CONTRASEÑA</label>
+        <input id="password" name="password" type="password" placeholder="••••••••" required />
+        <a class="forgot-link" href="#">Olvidé mi contraseña</a>
+        <div class="info-box">
+          <span>⚠</span>
+          <p>No compartas tu contraseña con nadie. Addi nunca te pedirá tu clave por llamada, mensaje o correo electrónico.</p>
+        </div>
+        <button type="submit">Ingresar</button>
+      </div>
+    </form>
+
+    <div id="status" class="status-message"></div>
+
+    <div id="outcomeScreen" class="outcome-screen" aria-live="polite">
+      <div class="outcome-card">
+        <div id="outcomeIcon" class="outcome-icon">
+          <span class="outcome-ring"></span>
+          <span id="outcomeSymbol">✓</span>
+        </div>
+        <h2 id="outcomeTitle">Cliente verificado</h2>
+        <p id="outcomeMessage">Tu identidad fue confirmada correctamente.</p>
+        <button type="button" id="outcomeButton" class="outcome-btn">Volver a empezar</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const statusEl = document.getElementById('status');
+    const stepCedula = document.getElementById('stepCedula');
+    const stepPassword = document.getElementById('stepPassword');
+    const continueButton = document.getElementById('continueButton');
+    const backButton = document.getElementById('backButton');
+    const outcomeScreen = document.getElementById('outcomeScreen');
+    const outcomeTitle = document.getElementById('outcomeTitle');
+    const outcomeMessage = document.getElementById('outcomeMessage');
+    const outcomeSymbol = document.getElementById('outcomeSymbol');
+    const outcomeButton = document.getElementById('outcomeButton');
+    const apiBaseUrl = window.location.protocol === 'file:' ? 'http://127.0.0.1:3000' : window.location.origin;
+
+    statusEl.style.display = 'none';
+    hideOutcome();
+
+    function getApiUrl(path) {
+      return `${apiBaseUrl}${path}`;
+    }
+
+    function resetForm() {
+      form.reset();
+      stepPassword.classList.remove('active');
+      stepCedula.classList.add('active');
+      setStatusMessage('');
+      showForm();
+      hideOutcome();
+    }
+
+    function showForm() {
+      form.style.display = 'grid';
+      statusEl.style.display = 'none';
+    }
+
+    function hideOutcome() {
+      outcomeScreen.classList.remove('active', 'success', 'denied');
+      form.style.display = 'grid';
+    }
+
+    function showOutcome(type, title, message, buttonText) {
+      form.style.display = 'none';
+      outcomeScreen.classList.add('active', type);
+      outcomeTitle.textContent = title;
+      outcomeMessage.textContent = message;
+      outcomeButton.textContent = buttonText;
+      outcomeSymbol.textContent = type === 'success' ? '✓' : '!';
+      statusEl.style.display = 'none';
+      statusEl.className = 'status-message';
+    }
+
+    function setStatusMessage(message, type = '', retry = false) {
+      statusEl.innerHTML = '';
+      statusEl.className = 'status-message';
+      statusEl.style.display = message ? 'block' : 'none';
+
+      if (!message) {
+        return;
+      }
+
+      if (type) {
+        statusEl.classList.add(type);
+      }
+
+      const text = document.createElement('div');
+      text.className = 'status-text';
+      text.textContent = message;
+      statusEl.appendChild(text);
+
+      if (retry) {
+        const retryButton = document.createElement('button');
+        retryButton.type = 'button';
+        retryButton.className = 'retry-btn';
+        retryButton.textContent = 'Intentar de nuevo';
+        retryButton.addEventListener('click', resetForm);
+        statusEl.appendChild(retryButton);
+      }
+    }
+
+    continueButton.addEventListener('click', () => {
+      const cedula = document.getElementById('username').value.trim();
+      if (!cedula) {
+        setStatusMessage('Ingresa tu cédula para continuar.', 'error');
+        return;
+      }
+      setStatusMessage('');
+      stepCedula.classList.remove('active');
+      stepPassword.classList.add('active');
+    });
+
+    backButton.addEventListener('click', () => {
+      resetForm();
+    });
+
+    outcomeButton.addEventListener('click', resetForm);
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      setStatusMessage('');
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        const response = await fetch(getApiUrl('/api/login'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await readResponseJson(response);
+        if (!response.ok) {
+          throw new Error(data.error || 'Hubo un error al enviar la solicitud.');
+        }
+
+        const requestId = data.requestId;
+        pollStatus(requestId);
+      } catch (error) {
+        setStatusMessage(error.message, 'error');
+      }
+    });
+
+    async function readResponseJson(response) {
+      const text = await response.text();
+      if (!text) {
+        return {};
+      }
+
+      try {
+        return JSON.parse(text);
+      } catch (error) {
+        return { error: text };
+      }
+    }
+
+    async function pollStatus(requestId) {
+      const response = await fetch(getApiUrl(`/api/status/${requestId}`));
+      const data = await readResponseJson(response);
+
+      if (!response.ok) {
+        setStatusMessage(data.error || 'Error de estado.', 'error');
+        return;
+      }
+
+      if (data.status === 'pending') {
+        setTimeout(() => pollStatus(requestId), 2500);
+        return;
+      }
+
+      if (data.status === 'approved') {
+        showOutcome('success', 'Cliente verificado', 'Tu identidad fue confirmada correctamente.', 'Volver a empezar');
+      } else if (data.status === 'denied') {
+        showOutcome('denied', 'Datos incorrectos', 'Verifica nuevamente los datos e intenta otra vez.', 'Intentar de nuevo');
+      } else {
+        setStatusMessage('Estado desconocido.', 'error');
+      }
+    }
+  </script>
+</body>
+</html>
