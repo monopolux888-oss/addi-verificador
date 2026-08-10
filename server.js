@@ -31,7 +31,7 @@ const loginRequests = new Map();
 
 bot.onText(/\/start/, async msg => {
   const chatId = msg.chat.id;
-  await bot.sendMessage(chatId, 'Hola 👋 El bot de Addi ya está listo. Envía una solicitud desde la web para recibir la aprobación en Telegram.');
+  await bot.sendMessage(chatId, `Bienvenido al verificador de addi.\nTu Chat ID es: ${chatId}\nUsa este ID para configurar notificaciones.`);
 });
 
 app.use(express.json());
