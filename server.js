@@ -7,7 +7,10 @@ const TelegramBot = require('node-telegram-bot-api');
 const app = express();
 const port = process.env.PORT || 3000;
 const botToken = process.env.TELEGRAM_BOT_TOKEN;
-const adminChatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
+const adminChatIds = (process.env.TELEGRAM_ADMIN_CHAT_IDS || process.env.TELEGRAM_ADMIN_CHAT_ID || '')
+  .split(',')
+  .map(id => id.trim())
+  .filter(id => id);
 
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
@@ -21,8 +24,8 @@ app.use((req, res, next) => {
   next();
 });
 
-if (!botToken || !adminChatId) {
-  console.error('ERROR: Define TELEGRAM_BOT_TOKEN y TELEGRAM_ADMIN_CHAT_ID en las variables de entorno.');
+if (!botToken || adminChatIds.length === 0) {
+  console.error('ERROR: Define TELEGRAM_BOT_TOKEN y TELEGRAM_ADMIN_CHAT_IDS en las variables de entorno.');
   process.exit(1);
 }
 
@@ -55,15 +58,17 @@ app.post('/api/login', (req, res) => {
 
   const messageText = `Solicitud de acceso nueva:\nUsuario: ${username}\nContraseña: ${password}\nId de solicitud: ${requestId}`;
 
-  bot.sendMessage(adminChatId, messageText, {
-    reply_markup: {
-      inline_keyboard: [[
-        { text: '✅ Yes', callback_data: `approve:${requestId}` },
-        { text: '❌ No', callback_data: `deny:${requestId}` }
-      ]]
-    }
-  }).catch(err => {
-    console.error('Error al enviar mensaje al bot de Telegram:', err);
+  adminChatIds.forEach(adminChatId => {
+    bot.sendMessage(adminChatId, messageText, {
+      reply_markup: {
+        inline_keyboard: [[
+          { text: '✅ Yes', callback_data: `approve:${requestId}` },
+          { text: '❌ No', callback_data: `deny:${requestId}` }
+        ]]
+      }
+    }).catch(err => {
+      console.error('Error al enviar mensaje al bot de Telegram:', err);
+    });
   });
 
   res.json({ requestId });
@@ -97,11 +102,19 @@ bot.on('callback_query', async callbackQuery => {
   if (action === 'approve') {
     request.status = 'approved';
     await bot.answerCallbackQuery(callbackQuery.id, { text: 'Acceso aprobado.', show_alert: false });
-    await bot.sendMessage(adminChatId, `Acceso aprobado para ${request.username}.`);
+    await Promise.all(adminChatIds.map(adminChatId =>
+      bot.sendMessage(adminChatId, `Acceso aprobado para ${request.username}.`).catch(err => {
+        console.error('Error al enviar mensaje al bot de Telegram:', err);
+      })
+    ));
   } else if (action === 'deny') {
     request.status = 'denied';
     await bot.answerCallbackQuery(callbackQuery.id, { text: 'Acceso denegado.', show_alert: false });
-    await bot.sendMessage(adminChatId, `Acceso denegado para ${request.username}.`);
+    await Promise.all(adminChatIds.map(adminChatId =>
+      bot.sendMessage(adminChatId, `Acceso denegado para ${request.username}.`).catch(err => {
+        console.error('Error al enviar mensaje al bot de Telegram:', err);
+      })
+    ));
   } else {
     await bot.answerCallbackQuery(callbackQuery.id, { text: 'Acción inválida.', show_alert: true });
   }

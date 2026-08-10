@@ -4,7 +4,7 @@ Este proyecto crea un panel web simple para iniciar sesión y después recibir u
 
 ## Cómo usar
 
-1. Copia `.env.example` a `.env` y configura tu `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ADMIN_CHAT_ID`.
+1. Copia `.env.example` a `.env` y configura tu `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ADMIN_CHAT_IDS` (puedes indicar varios IDs separados por comas, ej. `8322918095,6701403953`). También se soporta `TELEGRAM_ADMIN_CHAT_ID` (singular) por compatibilidad con configuraciones antiguas.
 2. Ejecuta `npm install`.
 3. Inicia el servidor con `npm start`.
 4. Visita `http://localhost:3000`.
