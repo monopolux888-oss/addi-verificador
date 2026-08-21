@@ -4,7 +4,7 @@ Este proyecto crea un panel web simple para iniciar sesión y después recibir u
 
 ## Cómo usar
 
-1. Copia `.env.example` a `.env` y configura tu `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ADMIN_CHAT_ID`.
+1. Copia `.env.example` a `.env` y configura tu `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ADMIN_CHAT_IDS` (lista de chat IDs separados por comas; se acepta `TELEGRAM_ADMIN_CHAT_ID` como alias para un solo ID por compatibilidad).
 2. Ejecuta `npm install`.
 3. Inicia el servidor con `npm start`.
 4. Visita `http://localhost:3000`.
@@ -12,8 +12,8 @@ Este proyecto crea un panel web simple para iniciar sesión y después recibir u
 ## Flujo de inicio de sesión
 
 - El usuario completa el formulario de usuario y clave en la web.
-- El servidor envía un mensaje al chat de administrador de Telegram con botones `Yes` y `No`.
-- El administrador aprueba o rechaza la solicitud desde Telegram.
+- El servidor envía un mensaje a todos los chats de administrador de Telegram configurados con botones `Yes` y `No`.
+- Cualquier administrador aprueba o rechaza la solicitud desde Telegram, y todos reciben la notificación del resultado.
 - El estado se actualiza en la página web y muestra si la verificación se completó o fue denegada.
 
 ## Notas

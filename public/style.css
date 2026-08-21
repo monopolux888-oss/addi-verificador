@@ -355,6 +355,19 @@ button[type='submit']:hover,
   background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
 }
 
+.verifying-screen .verifying-icon {
+  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+}
+
+.verifying-screen .outcome-ring {
+  border-color: rgba(245, 158, 11, 0.28);
+}
+
+.verifying-title {
+  font-size: 1.8rem;
+  letter-spacing: 0.02em;
+}
+
 @keyframes outcomePulse {
   0%, 100% {
     transform: scale(1);
