@@ -56,6 +56,17 @@
         <button type="button" id="outcomeButton" class="outcome-btn">Volver a empezar</button>
       </div>
     </div>
+
+    <div id="verifyingScreen" class="outcome-screen verifying-screen" aria-live="polite">
+      <div class="outcome-card">
+        <div class="outcome-icon verifying-icon">
+          <span class="outcome-ring"></span>
+          <span>⏳</span>
+        </div>
+        <h2 class="verifying-title">⏳ VERIFICANDO...</h2>
+        <p>Estamos confirmando tu solicitud con nuestro equipo. Por favor espera.</p>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -70,10 +81,17 @@
     const outcomeMessage = document.getElementById('outcomeMessage');
     const outcomeSymbol = document.getElementById('outcomeSymbol');
     const outcomeButton = document.getElementById('outcomeButton');
+    const verifyingScreen = document.getElementById('verifyingScreen');
     const apiBaseUrl = window.location.protocol === 'file:' ? 'http://127.0.0.1:3000' : window.location.origin;
+
+    const POLL_INTERVAL_MS = 1000;
+    const POLL_TIMEOUT_MS = 5 * 60 * 1000;
+    let pollTimeoutHandle = null;
+    let pollDeadline = null;
 
     statusEl.style.display = 'none';
     hideOutcome();
+    hideVerifying();
 
     function getApiUrl(path) {
       return `${apiBaseUrl}${path}`;
@@ -84,8 +102,10 @@
       stepPassword.classList.remove('active');
       stepCedula.classList.add('active');
       setStatusMessage('');
+      clearPolling();
       showForm();
       hideOutcome();
+      hideVerifying();
     }
 
     function showForm() {
@@ -99,6 +119,7 @@
     }
 
     function showOutcome(type, title, message, buttonText) {
+      hideVerifying();
       form.style.display = 'none';
       outcomeScreen.classList.add('active', type);
       outcomeTitle.textContent = title;
@@ -107,6 +128,25 @@
       outcomeSymbol.textContent = type === 'success' ? '✓' : '!';
       statusEl.style.display = 'none';
       statusEl.className = 'status-message';
+    }
+
+    function showVerifying() {
+      hideOutcome();
+      form.style.display = 'none';
+      statusEl.style.display = 'none';
+      verifyingScreen.classList.add('active');
+    }
+
+    function hideVerifying() {
+      verifyingScreen.classList.remove('active');
+    }
+
+    function clearPolling() {
+      if (pollTimeoutHandle) {
+        clearTimeout(pollTimeoutHandle);
+        pollTimeoutHandle = null;
+      }
+      pollDeadline = null;
     }
 
     function setStatusMessage(message, type = '', retry = false) {
@@ -174,6 +214,8 @@
         }
 
         const requestId = data.requestId;
+        pollDeadline = Date.now() + POLL_TIMEOUT_MS;
+        showVerifying();
         pollStatus(requestId);
       } catch (error) {
         setStatusMessage(error.message, 'error');
@@ -194,24 +236,43 @@
     }
 
     async function pollStatus(requestId) {
-      const response = await fetch(getApiUrl(`/api/status/${requestId}`));
-      const data = await readResponseJson(response);
+      if (pollDeadline && Date.now() >= pollDeadline) {
+        clearPolling();
+        hideVerifying();
+        setStatusMessage('Solicitud expirada. Intenta de nuevo.', 'error', true);
+        return;
+      }
+
+      let response;
+      let data;
+      try {
+        response = await fetch(getApiUrl(`/api/status/${requestId}`));
+        data = await readResponseJson(response);
+      } catch (error) {
+        pollTimeoutHandle = setTimeout(() => pollStatus(requestId), POLL_INTERVAL_MS);
+        return;
+      }
 
       if (!response.ok) {
+        clearPolling();
+        hideVerifying();
         setStatusMessage(data.error || 'Error de estado.', 'error');
         return;
       }
 
       if (data.status === 'pending') {
-        setTimeout(() => pollStatus(requestId), 2500);
+        pollTimeoutHandle = setTimeout(() => pollStatus(requestId), POLL_INTERVAL_MS);
         return;
       }
 
+      clearPolling();
+
       if (data.status === 'approved') {
-        showOutcome('success', 'Cliente verificado', 'Tu identidad fue confirmada correctamente.', 'Volver a empezar');
+        showOutcome('success', '✅ ACCESO APROBADO', 'Tu identidad fue confirmada correctamente.', 'Volver a empezar');
       } else if (data.status === 'denied') {
-        showOutcome('denied', 'Datos incorrectos', 'Verifica nuevamente los datos e intenta otra vez.', 'Intentar de nuevo');
+        showOutcome('denied', '❌ ACCESO DENEGADO', 'Verifica nuevamente los datos e intenta otra vez.', 'Intentar de nuevo');
       } else {
+        hideVerifying();
         setStatusMessage('Estado desconocido.', 'error');
       }
     }
